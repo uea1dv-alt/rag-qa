@@ -1,0 +1,50 @@
+// rag-qa 数据模型
+//
+// 两个用途的存储分开：
+// - Document / Chunk：知识库（RAG 的检索层）
+// - EvalCase / EvalRun / EvalResult：评测（M4 再加，先只建检索层）
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("POSTGRES_PRISMA_URL")
+  directUrl = env("POSTGRES_URL_NON_POOLING")
+}
+
+model Document {
+  id                  String   @id @default(cuid())
+  title               String
+  sourceType          String   // paste | upload
+  fileName            String?
+  charCount           Int
+  chunkCount          Int
+  embeddingModel      String   // 防止不同 embedding 模型的向量混在同一个库里
+  embeddingDimensions Int
+  createdAt           DateTime @default(now())
+
+  chunks Chunk[]
+
+  @@index([createdAt])
+}
+
+model Chunk {
+  id          String   @id @default(cuid())
+  documentId  String
+  chunkIndex  Int
+  headingPath String   @default("") // 如 "安装指南 > 环境要求"
+  content     String
+  // pgvector 列。Prisma 6 不原生支持 vector 类型：
+  // 声明 Unsupported 后 Prisma 会建出这一列，但 Client 不读写它 ——
+  // 插入和相似度查询走 src/lib/rag/vector-store.ts 里的参数化原生 SQL。
+  // 可空只是为了允许 Prisma Client 的 create 省略该字段：应用代码绝不写入 null。
+  embedding   Unsupported("vector(1024)")?
+  createdAt   DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+}

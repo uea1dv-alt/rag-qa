@@ -1,0 +1,55 @@
+[
+  {
+    "id": "pages",
+    "question": "rag-qa 有哪些页面？问答页和文档库页分别做什么？",
+    "referenceAnswer": "有两个页面：/ 问答页负责提问、流式查看回答并点击引用查看来源；/docs 文档库页负责粘贴文本或上传 .md/.txt 文件，并查看切块。",
+    "goldChunkIds": ["demo-rag-qa-architecture-1"]
+  },
+  {
+    "id": "chunking",
+    "question": "文档入库时如何切块？每块最多多少字、重叠多少？",
+    "referenceAnswer": "默认每块最多 800 字，相邻切块重叠 120 字；按 Markdown 标题记录 headingPath，代码块里的 # 不会被当成标题。",
+    "goldChunkIds": ["demo-rag-qa-architecture-2"]
+  },
+  {
+    "id": "chunk-limit",
+    "question": "单篇文档最多多少字符、最多多少个切块？切块超限时什么时候拒绝？",
+    "referenceAnswer": "单篇文档最多 60000 字符、最多 120 个切块；切块数超过 120 时在调用 embedding 之前直接拒绝。",
+    "goldChunkIds": ["demo-rag-qa-architecture-2"]
+  },
+  {
+    "id": "retrieval",
+    "question": "检索默认返回多少个切块？用什么距离衡量相似度？",
+    "referenceAnswer": "默认返回最相似的 5 个切块（topK 允许范围 1 到 8），按余弦距离排序，相似度等于 1 减去余弦距离。",
+    "goldChunkIds": ["demo-rag-qa-architecture-3"]
+  },
+  {
+    "id": "models",
+    "question": "作答模型和 judge 模型分别是什么？各自 temperature 是多少？",
+    "referenceAnswer": "作答模型是 glm-4-flash-250414，temperature 为 0.2；judge 模型是 glm-5.3-flash，temperature 为 0。",
+    "goldChunkIds": ["demo-rag-qa-architecture-3", "demo-rag-qa-operations-3"]
+  },
+  {
+    "id": "env-vars",
+    "question": "运行 rag-qa 需要哪些环境变量？各自做什么用？",
+    "referenceAnswer": "需要 POSTGRES_PRISMA_URL（带 -pooler 的连接池地址，应用运行时使用）、POSTGRES_URL_NON_POOLING（直连地址，供数据库迁移使用）和 ZHIPU_API_KEY（embedding、作答和 judge 共用）。",
+    "goldChunkIds": ["demo-rag-qa-operations-1"]
+  },
+  {
+    "id": "eval-thresholds",
+    "question": "评测结论判为通过的阈值是多少？",
+    "referenceAnswer": "命中率不低于 0.7，回答均分不低于 7，忠实度均分不低于 8，引用有效率不低于 0.95，并且不能有未测出用例。",
+    "goldChunkIds": ["demo-rag-qa-operations-3"]
+  },
+  {
+    "id": "migrate-reset",
+    "question": "本地和生产共用同一个 Neon 数据库时可以执行 prisma migrate reset 吗？为什么？",
+    "referenceAnswer": "不可以；migrate reset 会清空数据，把生产数据也删掉。",
+    "goldChunkIds": ["demo-rag-qa-operations-2"]
+  },
+  {
+    "id": "ui-color",
+    "question": "rag-qa 的界面使用什么主色调？",
+    "referenceAnswer": "资料没有提到界面主色调，应说明根据现有资料无法回答。"
+  }
+]

@@ -1,0 +1,41 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# 环境变量：绝不提交。
+# 注意：gitignore 是「后面的规则覆盖前面的」，所以放行 .env.example 的 ! 规则必须写在忽略规则之后。
+.env*
+!.env.example
+
+# 评测报告：每次运行生成带时间戳的文件，只保留一份示例报告进仓库
+eval/reports/*.md
+!eval/reports/sample-report.md

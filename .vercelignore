@@ -1,0 +1,4 @@
+# 从本地用 `vercel deploy` 打包上传时，别把本地 .env 带上去。
+.env
+.env.*
+!.env.example

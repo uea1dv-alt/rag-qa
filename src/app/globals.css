@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/*
+ * 设计令牌 —— 「批注阅读台」
+ *
+ * 和 agent-eval（深色石墨 + 黄铜仪表盘）刻意区分：这是一个「读文档、引出处」的产品，
+ * 所以是暖纸底、墨色字。朱红只留给引用标记和主操作，不要到处用。
+ */
+@theme {
+  --color-paper: #f4efe4;
+  --color-sheet: #fbf8f2;
+  --color-sheet-2: #f0e9db;
+  --color-ink: #1f1c18;
+  --color-ink-soft: #463f35;
+  --color-muted: #756c5c;
+  --color-faint: #a09784;
+  --color-rule: #d6ccba;
+  --color-rule-soft: #e6dfd1;
+
+  /* 强调色：朱红。只用于引用 chip、当前选中、主按钮。 */
+  --color-vermilion: #b23a1e;
+  --color-vermilion-soft: #f1d9d0;
+  --color-olive: #5b6a43;
+  --color-slate: #4b6172;
+  --color-danger: #a32e22;
+
+  --radius-xs: 2px;
+}
+
+@theme inline {
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+  --font-serif-zh: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 数字对齐：分数、token、耗时上下能比大小 */
+.num {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.serif-zh {
+  font-family: var(--font-serif-zh);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-vermilion);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-vermilion) 22%, transparent);
+}
