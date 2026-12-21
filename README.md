@@ -2,6 +2,8 @@
 
 基于检索增强生成（RAG）的文档问答应用：把 Markdown / 纯文本切块、向量化后存入 pgvector，提问时检索最相关的片段，只依据这些片段生成带来源编号的流式回答；附带一个固定用例 + LLM-as-judge 的评测 CLI，输出 Markdown 报告。
 
+在线地址：<https://rag-qa-six.vercel.app>（需要输入访问口令，口令由部署者在 Vercel 环境变量 `APP_PASSWORD` 设置，不在仓库里）。
+
 ![问答页：带引用的流式回答与右侧出处栏](docs/screenshots/home.png)
 
 文档库页（粘贴或上传 `.md` / `.txt`，可展开查看切块）：
