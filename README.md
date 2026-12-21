@@ -13,7 +13,8 @@
 - **问答（`/`）**：输入问题 → 向量检索 top-5 片段 → SSE 流式回答；回答里的 `[n]` 引用可点击，高亮并滚动到右侧对应来源；支持中途停止并保留已生成内容；知识库为空时给出引导、不调用模型
 - **文档库（`/docs`）**：粘贴文本或选择 `.md` / `.txt` 文件入库，展开查看每个切块，删除文档（级联删切块）
 - **评测 CLI（`npm run eval`）**：读固定用例 JSON → 逐条走与线上相同的检索/作答管线 → 计算检索指标、引用指标和 judge 分数 → 写 Markdown 报告（不建评测表、不做评测页面）
-- 95 个纯函数单元测试，不连数据库、不调模型，`git push` 自动跑 CI
+- **共享口令门禁**：设置 `APP_PASSWORD` 后，未登录访问页面跳转 `/login`、访问 API 返回 401；登录后写 HttpOnly 签名 Cookie，页头可退出
+- 101 个纯函数单元测试，不连数据库、不调模型，`git push` 自动跑 CI
 
 ## 快速开始
 
@@ -21,7 +22,7 @@
 
 ```bash
 npm ci
-cp .env.example .env   # 填 POSTGRES_PRISMA_URL / POSTGRES_URL_NON_POOLING / ZHIPU_API_KEY
+cp .env.example .env   # 填 POSTGRES_PRISMA_URL / POSTGRES_URL_NON_POOLING / ZHIPU_API_KEY；APP_PASSWORD 本地可留空
 
 npm run db:deploy      # 首次建表（迁移里包含 CREATE EXTENSION IF NOT EXISTS vector）
 npm run seed:demo      # 灌入 demo/ 的两篇示例文档（固定 id，供评测 goldChunkIds 使用）
@@ -94,6 +95,7 @@ Next.js 16 Route Handlers
 - **能算的指标不交给模型**：引用编号是否合法、检索命中与召回、引用有效率都用纯函数计算；judge 只负责两个需要语义判断的分数。引用有效率用 micro-average（总有效引用 / 总引用），避免只引 1 条和引 10 条的用例权重相同。
 - **评测是轻量 CLI，不进库、不做页面**：固定用例 + Markdown 报告即可回答「改了 prompt 或换了模型有没有变差」，避免和已有的评测平台项目重复造表和后端；核心逻辑（解析 judge、指标、汇总、报告渲染）都是可单测的纯函数。
 - **Next 16 Cache Components**：读库的服务端组件放在 `<Suspense>` 中并用 `await connection()`；不写 `export const dynamic = 'force-dynamic'`；涉及模型调用的路由都设 `maxDuration = 60`。
+- **共享口令门禁，而不是账号体系**：Next 16 的 `src/proxy.ts` 统一拦请求（页面 302 到 `/login`，API 返回 401），同时敏感路由里再用 `denyUnauthorized` 兜一层，不假设 Proxy 一定跑过。登录 Cookie 是用 `APP_PASSWORD` 做 HMAC 签名的令牌（不含口令本身，HttpOnly + SameSite=Lax，30 天），不需要 session 表；改口令即可让所有旧登录失效。生产环境没设 `APP_PASSWORD` 时直接 503（fail closed），开发环境留空则不启用登录。
 
 ## 目录结构
 
@@ -109,10 +111,12 @@ rag-qa/
 │  ├─ probe-embed.ts        智谱 embedding 探针
 │  └─ probe-chat.ts         智谱 chat 流式探针
 ├─ src/
-│  ├─ app/                  页面与 API 路由（/、/docs、/api/*）
-│  ├─ components/           ChatPanel / AnswerBody / SourceList / DocsClient / SiteHeader
+│  ├─ proxy.ts              Next 16 Proxy：访问口令门禁（未登录跳 /login，API 返回 401）
+│  ├─ app/                  页面与 API 路由（/、/docs、/login、/api/*）
+│  ├─ components/           ChatPanel / AnswerBody / SourceList / DocsClient / LoginForm / SiteHeader
 │  ├─ hooks/use-rag-chat.ts SSE 解析与问答状态
 │  └─ lib/
+│     ├─ auth.ts / auth-guard.ts  口令校验、HMAC 令牌、Cookie 解析、路由兜底
 │     ├─ config.ts          模型、维度、上限、阈值、prompt 版本号集中处
 │     ├─ rag/               切块、embedding、向量存储、检索、prompt、引用、入库
 │     ├─ stream/            SSE 编码/解码与事件类型
@@ -143,14 +147,18 @@ npm run eval          # 真实评测一轮
 
 ## 部署与访问保护
 
-- 生产环境变量与本地相同：`POSTGRES_PRISMA_URL`（连接池）、`POSTGRES_URL_NON_POOLING`（直连，迁移用）、`ZHIPU_API_KEY`（Secret 类型）；任何密钥都不进仓库
+- 生产环境变量与本地相同：`POSTGRES_PRISMA_URL`（连接池）、`POSTGRES_URL_NON_POOLING`（直连，迁移用）、`ZHIPU_API_KEY`（Secret 类型）、`APP_PASSWORD`（Secret 类型，访问口令）；任何密钥都不进仓库
 - 首次部署前对目标库执行 `npm run db:deploy`；本地与生产共用同一个 Neon 数据库时**绝不要**执行 `prisma migrate reset`
-- ⚠️ 应用本身没有登录功能：链接一旦公开，任何人都能调用并消耗你的模型额度。分享前请开启 Vercel Deployment Protection，或自行加访问口令（当前仓库尚未内置口令保护）
+- **访问口令已内置**：
+  - 生产环境**必须**设置 `APP_PASSWORD`（Vercel 里选 Secret 类型，建议 16 位以上随机字符）；没设置时所有页面和 API 返回 503，不会裸奔
+  - 未登录访问页面会跳转 `/login`，`/api/*` 返回 401；登录成功后写入 HttpOnly + SameSite + `Secure`（HTTPS 下）的签名 Cookie，有效期 30 天；页头右侧有「退出」
+  - 修改 `APP_PASSWORD` 后所有已登录设备需要重新输入；本地 `.env` 留空则不启用登录
+  - 这是单一口令门禁，不是账号体系（没有角色/权限区分）；防止链接被随手转发后白花模型额度，公开分享时仍建议使用强口令，必要时叠加 Vercel Deployment Protection
 
 ## 已知限制
 
 - 不支持 PDF / DOCX 解析（只收 `.md` / `.txt` 文本）；文件由浏览器 `file.text()` 读成 UTF-8 后提交
-- 不保存对话历史、没有多轮追问改写；没有登录和多用户
+- 不保存对话历史、没有多轮追问改写；只有共享口令门禁，没有多用户账号和权限区分
 - 首版没有 HNSW 索引、混合检索（BM25）和 rerank
 - 免费作答模型可能限流；judge 与作答模型同厂商，存在自偏好
 - `goldChunkIds` 依赖入库时生成的切块 id，重灌文档后需要更新用例（CLI 会警告）

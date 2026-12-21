@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { denyUnauthorized } from '@/lib/auth-guard'
 import { prisma } from '@/lib/db'
 import { describeError } from '@/lib/errors'
 import { IngestError, ingestDocument, ingestSchema } from '@/lib/rag/ingest'
@@ -18,7 +19,10 @@ const documentSelect = {
   createdAt: true,
 } as const
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = denyUnauthorized(request)
+  if (denied) return denied
+
   try {
     const documents = await prisma.document.findMany({
       orderBy: { createdAt: 'desc' },
@@ -34,6 +38,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = denyUnauthorized(request)
+  if (denied) return denied
+
   let body: unknown
   try {
     body = await request.json()

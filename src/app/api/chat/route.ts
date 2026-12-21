@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { denyUnauthorized } from '@/lib/auth-guard'
 import { MAX_QUESTION_CHARS } from '@/lib/config'
 import { describeError } from '@/lib/errors'
 import { EMPTY_KB_ANSWER, prepareAnswer, startAnswerStream, type PreparedAnswer } from '@/lib/rag/answer'
@@ -30,6 +31,10 @@ const SSE_HEADERS = {
 }
 
 export async function POST(request: Request) {
+  // 兜底鉴权：不只看 Proxy，路由自己再验一次登录 Cookie
+  const denied = denyUnauthorized(request)
+  if (denied) return denied
+
   let body: unknown
   try {
     body = await request.json()

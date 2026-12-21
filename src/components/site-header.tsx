@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { LogoutButton } from '@/components/logout-button'
 
 const NAV = [
   { href: '/', label: '问答', key: 'chat' },
@@ -32,6 +33,7 @@ export function SiteHeader({ current }: { current: 'chat' | 'docs' }) {
               </Link>
             )
           })}
+          <LogoutButton />
         </nav>
       </div>
     </header>
