@@ -14,6 +14,7 @@
     "probe:embed": "tsx scripts/probe-embed.ts",
     "probe:chat": "tsx scripts/probe-chat.ts",
     "eval": "tsx scripts/eval.ts",
+    "export:agent-eval": "tsx scripts/export-agent-eval.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

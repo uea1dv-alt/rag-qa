@@ -39,3 +39,6 @@ next-env.d.ts
 # 评测报告：每次运行生成带时间戳的文件，只保留一份示例报告进仓库
 eval/reports/*.md
 !eval/reports/sample-report.md
+
+# 给 agent-eval 的外部输出导出文件：按需生成，不进仓库
+eval/exports/

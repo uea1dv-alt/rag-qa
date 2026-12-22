@@ -16,7 +16,8 @@
 - **文档库（`/docs`）**：粘贴文本或选择 `.md` / `.txt` 文件入库，展开查看每个切块，删除文档（级联删切块）
 - **评测 CLI（`npm run eval`）**：读固定用例 JSON → 逐条走与线上相同的检索/作答管线 → 计算检索指标、引用指标和 judge 分数 → 写 Markdown 报告（不建评测表、不做评测页面）
 - **共享口令门禁**：设置 `APP_PASSWORD` 后，未登录访问页面跳转 `/login`、访问 API 返回 401；登录后写 HttpOnly 签名 Cookie，页头可退出
-- 101 个纯函数单元测试，不连数据库、不调模型，`git push` 自动跑 CI
+- **导入 agent-eval 评测**：`npm run export:agent-eval` 走同一套检索 + 作答管线，把问题、参考答案、候选回答、检索上下文导出成 JSON，交给 `agent-eval` 平台的「外部输出评测」判分（本项目不重复调 judge）
+- 108 个纯函数单元测试，不连数据库、不调模型，`git push` 自动跑 CI
 
 ## 快速开始
 
@@ -44,6 +45,18 @@ npm run eval -- --out eval/reports/sample-report.md # 指定输出路径；--cas
 - 退出码：结论为**通过**时 `0`，低于阈值 / 未完成 / 空用例时 `1`，可以直接接 CI gate
 - `goldChunkIds` 是入库时生成的切块 id；删除或重新入库文档会生成新 id，旧 id 失效时 CLI 会打印警告并在报告里列出
 - 空库会直接报错退出，不调用任何模型
+
+### 把候选回答交给 agent-eval 判分
+
+```bash
+npm run export:agent-eval -- --label "基线 answer-v1"
+# 可选 --cases eval/cases.json --out eval/exports/xxx.json
+```
+
+- 输出到 `eval/exports/agent-eval-<时间>.json`（已 gitignore），格式就是 `agent-eval` 的「外部输出评测」导入 JSON：`source: "rag-qa"`、`label`、`testedModel: glm-4-flash-250414`，以及每条用例的 `question / reference / answer / context` 和可选 token / 耗时
+- 只跑检索 + 作答（和线上同一套 `prepareAnswer` / `generateAnswer`），**不调 judge**；判分由 `agent-eval` 用另一个模型（DeepSeek `deepseek-v4-pro`）完成，上下文作为 `context` 一并导入
+- 任意一条检索 / 作答失败就整份不写（不会导出缺条目的文件）；`label` 需 1–60 字
+- 在 `agent-eval` 的 `/evals` 页「导入外部输出」粘贴或选择这个 JSON 即可；导入不花钱，到详情页点「跑剩下 N 条」才开始判分
 
 ## 评测结果
 
@@ -84,6 +97,9 @@ Next.js 16 Route Handlers
 
 评测 CLI：scripts/eval.ts（npm run eval）
  └─ 逐条复用 prepareAnswer / generateAnswer → 规则指标 + judge → Markdown 报告
+
+导出 CLI：scripts/export-agent-eval.ts（npm run export:agent-eval）
+ └─ 同一条 prepareAnswer / generateAnswer → 问题/参考答案/回答/上下文 JSON → agent-eval 外部输出评测
 ```
 
 技术栈：Next.js 16（App Router、Cache Components）、React 19、TypeScript、Prisma 6、Neon Postgres + pgvector、Vercel AI SDK 7（`@ai-sdk/openai-compatible`）、Tailwind CSS v4、zod 4、Node 24、tsx + node:test。
@@ -109,6 +125,7 @@ rag-qa/
 │  └─ reports/              sample-report.md 是示例报告，其余带时间戳的报告被 gitignore
 ├─ scripts/
 │  ├─ eval.ts               评测 CLI
+│  ├─ export-agent-eval.ts  导出候选回答给 agent-eval 判分（npm run export:agent-eval）
 │  ├─ seed-demo.ts          灌入示例文档（固定文档/切块 id，可重复执行）
 │  ├─ probe-embed.ts        智谱 embedding 探针
 │  └─ probe-chat.ts         智谱 chat 流式探针
@@ -122,7 +139,7 @@ rag-qa/
 │     ├─ config.ts          模型、维度、上限、阈值、prompt 版本号集中处
 │     ├─ rag/               切块、embedding、向量存储、检索、prompt、引用、入库
 │     ├─ stream/            SSE 编码/解码与事件类型
-│     └─ eval/              judge、解析器、指标、汇总、报告
+│     └─ eval/              judge、解析器、指标、汇总、报告、用例解析、agent-eval 导出格式
 └─ prisma/                  schema 与迁移（含 vector 扩展）
 ```
 
@@ -168,5 +185,5 @@ npm run eval          # 真实评测一轮
 
 ## 后续可以做的
 
-- 给已有的 agent-eval 评测平台加「外部输出评测」入口：导入 `(问题, 参考答案, 候选回答, 上下文)`，复用本项目 judge 与汇总逻辑
+- 已接入 agent-eval 的外部输出评测：`npm run export:agent-eval` → 在 agent-eval `/evals` 导入判分
 - PDF 解析、混合检索 + rerank、HNSW 索引、多轮对话、评测 run 之间的对比

@@ -15,7 +15,6 @@ import 'dotenv/config'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { z } from 'zod'
 import {
   ANSWER_MODEL,
   ANSWER_PROMPT_VERSION,
@@ -23,12 +22,11 @@ import {
   EMBEDDING_MODEL,
   JUDGE_MODEL,
   JUDGE_PROMPT_VERSION,
-  MAX_EVAL_CASES_PER_RUN,
-  MAX_QUESTION_CHARS,
   VERDICT_THRESHOLDS,
 } from '../src/lib/config'
 import { prisma } from '../src/lib/db'
 import { describeError } from '../src/lib/errors'
+import { parseEvalCases } from '../src/lib/eval/cases'
 import { judgeAnswer, type JudgeResult } from '../src/lib/eval/judge'
 import {
   computeCitationStats,
@@ -45,58 +43,6 @@ import { summarizeRun, type SummaryResultInput } from '../src/lib/eval/summary'
 import { generateAnswer, prepareAnswer, type GeneratedAnswer } from '../src/lib/rag/answer'
 import type { AnswerPrompt } from '../src/lib/rag/prompt'
 import type { RetrievedSource } from '../src/lib/rag/sources'
-
-const caseSchema = z.object({
-  id: z
-    .string()
-    .trim()
-    .min(1, 'id 不能为空')
-    .max(80, 'id 最多 80 字')
-    .optional(),
-  question: z
-    .string()
-    .trim()
-    .min(1, 'question 不能为空')
-    .max(MAX_QUESTION_CHARS, `question 最多 ${MAX_QUESTION_CHARS} 字`),
-  referenceAnswer: z
-    .string()
-    .trim()
-    .min(1, 'referenceAnswer 不能为空')
-    .max(4000, 'referenceAnswer 最多 4000 字'),
-  goldChunkIds: z.array(z.string().trim().min(1)).max(20, 'goldChunkIds 最多 20 个').optional(),
-})
-
-const casesSchema = z
-  .array(caseSchema)
-  .min(1, '至少需要 1 条用例')
-  .max(MAX_EVAL_CASES_PER_RUN, `一次最多 ${MAX_EVAL_CASES_PER_RUN} 条用例`)
-
-function parseCases(raw: string, label: string): EvalCase[] {
-  let json: unknown
-  try {
-    json = JSON.parse(raw)
-  } catch (error) {
-    throw new Error(`用例文件不是合法 JSON（${label}）：${describeError(error)}`)
-  }
-  const parsed = casesSchema.safeParse(json)
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0]
-    const where = issue && issue.path.length > 0 ? issue.path.join('.') : '根'
-    throw new Error(`用例文件不合法（${where}）：${issue?.message ?? '格式错误'}`)
-  }
-  const seen = new Set<string>()
-  return parsed.data.map((item, index) => {
-    const id = item.id ?? `case-${index + 1}`
-    if (seen.has(id)) throw new Error(`用例 id 重复：${id}`)
-    seen.add(id)
-    return {
-      id,
-      question: item.question,
-      referenceAnswer: item.referenceAnswer,
-      goldChunkIds: Array.from(new Set(item.goldChunkIds ?? [])),
-    }
-  })
-}
 
 async function runCase(evalCase: EvalCase, topK: number): Promise<EvalCaseRun> {
   const failedRetrieval: RetrievalMetrics = {
@@ -198,7 +144,7 @@ async function main() {
   const casesRaw = await readFile(path.resolve(casesPath), 'utf8').catch((error) => {
     throw new Error(`读不到用例文件 ${casesPath}：${describeError(error)}`)
   })
-  const cases = parseCases(casesRaw, casesPath)
+  const cases = parseEvalCases(casesRaw, casesPath)
 
   const docCount = await prisma.document.count()
   if (docCount === 0) {
