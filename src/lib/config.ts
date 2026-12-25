@@ -43,7 +43,7 @@ export const CHUNK_CHARS = 800
 export const OVERLAP_CHARS = 120
 
 // ── 评测版本快照（改动提示词时必须递增，否则历史 run 不可比）────────
-export const ANSWER_PROMPT_VERSION = 'answer-v1'
+export const ANSWER_PROMPT_VERSION = 'answer-v2'
 export const JUDGE_PROMPT_VERSION = 'judge-v1'
 
 // ── 评测汇总阈值 ─────────────────────────────────────────────────
