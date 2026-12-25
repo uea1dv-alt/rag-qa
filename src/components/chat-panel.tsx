@@ -104,7 +104,7 @@ export function ChatPanel() {
             rows={2}
             maxLength={MAX_QUESTION_CHARS}
             placeholder="例如：部署时需要配置哪些环境变量？"
-            aria-describedby="question-hint question-error"
+            aria-describedby={inputError ? 'question-hint question-error' : 'question-hint'}
             className="mt-3 w-full resize-y rounded-xs border border-rule bg-paper px-3 py-2.5 text-[15px] leading-6 text-ink placeholder:text-faint disabled:opacity-60"
           />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
